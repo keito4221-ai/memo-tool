@@ -102,18 +102,21 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{$('msg').
 let P=null,cs=[],d={},view='start',busy='',err='',last=null;
 const km=(a,b)=>{const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371};
 
-const ask=async q=>{let e0;for(const u of API){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
- try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(j.remark&&!j.elements?.length)throw Error(j.remark);return j.elements||[]}catch(e){e0=e}finally{clearTimeout(t)}}throw e0};
+const wait=n=>new Promise(r=>setTimeout(r,n));
+const ask=async(q,again=1)=>{let e0;for(const u of API){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+ try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(j.remark&&!j.elements?.length)throw Error(j.remark);return j.elements||[]}catch(e){e0=e}finally{clearTimeout(t)}}if(!again)throw e0;busy='検索サーバーが混んでいます。12秒後にもう一度試します…';draw();await wait(12000);return ask(q,0)};
+// 基本の検索のあと、名前で広く探す。後半が失敗しても基本の結果で始める
+const wide=async(v,q)=>{busy='名前からも施設を探しています…';draw();await wait(1200);try{v.f=facs([...v.raw,...await ask(q,1)])}catch{v.part=1}delete v.raw;return v};
 const facs=(els)=>{const s=new Map;for(const e of els){if(e.type==='area'||!e.tags)continue;const k=kind(e.tags),lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(!k||lat==null)continue;const key=k[0]+k[1];const t=e.tags;if(!s.has(key))s.set(key,{id:e.type+'/'+e.id,k:k[0],n:k[1].replace(/;/g,'、'),lat,lon,o:/^(primary|secondary)/.test(t.highway||''),old:/KSJ2|\b2006\b/.test((t.source||'')+(t.note||''))})}return[...s.values()]};
 const kinds=f=>new Set(f.map(x=>x.k)).size;
-const cached=async(key,fn)=>{const c=st.cache[key];if(c&&Date.now()-c.at<7*864e5)return c.v;const v=await fn();if(v.f.length){const ks=Object.keys(st.cache).sort((a,b)=>st.cache[a].at-st.cache[b].at);while(ks.length>5)delete st.cache[ks.shift()];st.cache[key]={at:Date.now(),v};save()}return v};
+const cached=async(key,fn)=>{const c=st.cache[key];if(c&&Date.now()-c.at<7*864e5)return c.v;const v=await fn();if(v.f.length&&!v.part){const ks=Object.keys(st.cache).sort((a,b)=>st.cache[a].at-st.cache[b].at);while(ks.length>5)delete st.cache[ks.shift()];st.cache[key]={at:Date.now(),v};save()}return v};
 const near=(lat,lon)=>cached('p2'+lat+','+lon,async()=>{let v;for(const r of[3000,8000,15000]){busy=`半径${r/1000}kmの施設を調べています…`;draw();
- const els=await ask(`[out:json][timeout:25];is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"~"^(4|7)$"];out tags;(${TAGS.map(t=>t.replace('@',`(around:${r},${lat},${lon})`)+';').join('')});out tags center 3000;`);
+ const els=await ask(`[out:json][timeout:25];is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"~"^(4|7)$"];out tags;(${TAGS.slice(0,5).map(t=>t.replace('@',`(around:${r},${lat},${lon})`)+';').join('')});out tags center 3000;`);
  const nm=l=>els.find(e=>e.type==='area'&&e.tags?.admin_level===l)?.tags.name||'';
- v={pref:nm('4'),town:nm('7'),f:facs(els),me:{lat,lon},r:r/1000};if(kinds(v.f)>=5&&v.f.length>=15)break}return v});
+ v={pref:nm('4'),town:nm('7'),f:facs(els),me:{lat,lon},r:r/1000,raw:els};if(kinds(v.f)>=3&&v.f.length>=8)break}return wide(v,`[out:json][timeout:25];${TAGS[5].replace('@',`(around:${v.r*1000},${lat},${lon})`)};out tags center 3000;`)});
 const byName=(pref,town)=>cached('n2'+pref+town,async()=>{busy=`${town}の施設を調べています…`;draw();const q=s=>s.replace(/["\\\n]/g,'');
- const els=await ask(`[out:json][timeout:60];area["name"="${q(pref)}"]["admin_level"="4"]->.p;rel(area.p)["boundary"="administrative"]["admin_level"="7"]["name"="${q(town)}"];map_to_area->.t;(${TAGS.map(t=>t.replace('@','(area.t)')+';').join('')});out tags center 6000;`);
- return{pref,town,f:facs(els),me:null}});
+ const h=`[out:json][timeout:25];area["name"="${q(pref)}"]["admin_level"="4"]->.p;rel(area.p)["boundary"="administrative"]["admin_level"="7"]["name"="${q(town)}"];map_to_area->.t;`,els=await ask(h+`(${TAGS.slice(0,5).map(t=>t.replace('@','(area.t)')+';').join('')});out tags center 6000;`),v={pref,town,f:facs(els),me:null,raw:els};
+ return v.f.length?wide(v,h+TAGS[5].replace('@','(area.t)')+';out tags center 6000;'):v});
 const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
 const pkey=()=>P.pref+P.town||'場所不明',pool=()=>[...P.f,...(st.add[pkey()]||[])];
 const put=f=>{const i=cs.findIndex(c=>c.k===f.k);if(cs.some(c=>c.id===f.id));else if(i>=0)cs[i]=f;else if(cs.length<3)cs.push(f);else cs[2]=f;d={f:f.id};draw();$('desk').scrollIntoView()};
@@ -134,7 +137,7 @@ const map=()=>{let g='<circle cx="200" cy="150" r="135" fill="var(--mid)" opacit
  g+=all.slice(0,all.length-sh.length).map(f=>{const[x,y]=xy(f);return`<g transform="translate(${x} ${y}) scale(.55)" opacity=".6">${icon[f.k]||hut}</g>`}).join('');
  if(P.me)g+='<circle cx="200" cy="158" r="7" fill="#fff"/><circle cx="200" cy="158" r="4" fill="#2a7fa8"/>';
  g+=sh.map(f=>{const[x,y]=xy(f),on=(d.f||last?.id)===f.id;return`<g transform="translate(${x} ${y})">${icon[f.k]||hut}</g>`}).join('')+sh.map((f,i)=>{const[x,y]=xy(f),on=(view==='decide'?d.f:last?.id)===f.id,c=on?'#ffd45c':'#d9412b';return`<g class="pin" data-f="${esc(f.id)}" transform="translate(${x} ${y-34})"><path d="M-6 8L0 16L6 8Z" fill="${c}"/><circle r="11" fill="${c}" stroke="#fff" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="14" font-weight="700" fill="${on?'#13251f':'#fff'}">${'アイウ'[cs.indexOf(f)]}</text></g>`}).join('');
- $('cap').textContent=`${P.me?'白い点が現在地、':''}北が上。見つかった施設 ${P.f.length}件。© OpenStreetMap contributors`}
+ $('cap').textContent=`${P.me?'白い点が現在地、':''}北が上。見つかった施設 ${P.f.length}件${P.part?'（混雑のため一部だけ。後で開き直すと増えることがあります）':''}。© OpenStreetMap contributors`}
  else{g+=Object.values(icon).map((s,i)=>`<g transform="translate(${70+i%4*88} ${125+Math.floor(i/4)*80}) scale(1.5)">${s}</g>`).join('');$('cap').textContent='場所を選ぶと、近くの公共施設とインフラがここに並びます。'}
  $('map').innerHTML=g;$('place').textContent=P?(P.pref+P.town||'場所の名前は不明')+(P.me?' 付近':''):'いまいる町の施設で考える'};
 const chips=(k,arr,multi)=>`<div class="ch">${arr.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${multi?(d[k]||[]).includes(v):d[k]===v}">${t}</button>`).join('')}</div>`;

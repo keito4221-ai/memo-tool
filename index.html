@@ -44,7 +44,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <li>施設名と位置は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> のデータです。有志が作る地図なので、載っていない施設、廃止済みの施設、市町村のものではない施設が混ざります。論文の根拠にせず、自治体の公表資料で確かめてください。</li>
 <li>費用、利用者数、老朽化の程度は表示しません。このデータには含まれていないためです。</li>
 <li>位置情報は、ボタンを押したときだけ使います。約100m単位に丸めて、施設を調べるためにOpenStreetMapの検索サーバー（Overpass API）へ送ります。</li>
-<li>判断とメモは、この端末のブラウザの中だけに保存します。ブラウザのデータを消すと失われます。別の端末へ移すときは「記録を書き出す」と「記録を読み込む」を使ってください。</li>
+<li>判断、メモ、一度調べた場所の施設データは、この端末のブラウザの中だけに保存します。ブラウザのデータを消すと失われます。別の端末へ移すときは「記録を書き出す」と「記録を読み込む」を使ってください。</li>
 <li>文献は書誌情報だけを確認し、紹介文は一般的な要約です。引用する前に原典を読んでください。</li></ul></details>
 </div></div>
 <script>
@@ -109,11 +109,14 @@ const ask=async(q,again=1)=>{let e0;for(const u of API){const c=new AbortControl
 const wide=async(v,q)=>{busy='名前からも施設を探しています…';draw();await wait(1200);try{v.f=facs([...v.raw,...await ask(q,1)])}catch{v.part=1}delete v.raw;return v};
 const facs=(els)=>{const s=new Map;for(const e of els){if(e.type==='area'||!e.tags)continue;const k=kind(e.tags),lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(!k||lat==null)continue;const key=k[0]+k[1];const t=e.tags;if(!s.has(key))s.set(key,{id:e.type+'/'+e.id,k:k[0],n:k[1].replace(/;/g,'、'),lat,lon,o:/^(primary|secondary)/.test(t.highway||''),old:/KSJ2|\b2006\b/.test((t.source||'')+(t.note||''))})}return[...s.values()]};
 const kinds=f=>new Set(f.map(x=>x.k)).size;
-const cached=async(key,fn)=>{const c=st.cache[key];if(c&&Date.now()-c.at<7*864e5)return c.v;const v=await fn();if(v.f.length&&!v.part){const ks=Object.keys(st.cache).sort((a,b)=>st.cache[a].at-st.cache[b].at);while(ks.length>5)delete st.cache[ks.shift()];st.cache[key]={at:Date.now(),v};save()}return v};
+// 一部だけの結果も残し、次に開いたとき取り直す。取り直せなければ残したもの（現在地は1km以内）を使う
+const cached=async(key,fn,at)=>{const c=st.cache[key];if(c&&!c.v.part&&Date.now()-c.at<7*864e5)return{...c.v};
+ let v;try{v=await fn()}catch(e){const o=c||at&&Object.values(st.cache).filter(x=>x.v.me&&km(x.v.me,at)<=1).sort((x,y)=>km(x.v.me,at)-km(y.v.me,at))[0];if(!o)throw e;return{...o.v,me:at||null,kept:o.at}}
+ if(v.f.length&&!(v.part&&c&&c.v.f.length>v.f.length)){const ks=Object.keys(st.cache).sort((a,b)=>st.cache[a].at-st.cache[b].at);while(ks.length>5)delete st.cache[ks.shift()];st.cache[key]={at:Date.now(),v};save()}else if(v.part&&c)return{...c.v,kept:c.at};return v};
 const near=(lat,lon)=>cached('p2'+lat+','+lon,async()=>{let v;for(const r of[3000,8000,15000]){busy=`半径${r/1000}kmの施設を調べています…`;draw();
  const els=await ask(`[out:json][timeout:25];is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"~"^(4|7)$"];out tags;(${TAGS.slice(0,5).map(t=>t.replace('@',`(around:${r},${lat},${lon})`)+';').join('')});out tags center 3000;`);
  const nm=l=>els.find(e=>e.type==='area'&&e.tags?.admin_level===l)?.tags.name||'';
- v={pref:nm('4'),town:nm('7'),f:facs(els),me:{lat,lon},r:r/1000,raw:els};if(kinds(v.f)>=3&&v.f.length>=8)break}return wide(v,`[out:json][timeout:25];${TAGS[5].replace('@',`(around:${v.r*1000},${lat},${lon})`)};out tags center 3000;`)});
+ v={pref:nm('4'),town:nm('7'),f:facs(els),me:{lat,lon},r:r/1000,raw:els};if(kinds(v.f)>=3&&v.f.length>=8)break}return wide(v,`[out:json][timeout:25];${TAGS[5].replace('@',`(around:${v.r*1000},${lat},${lon})`)};out tags center 3000;`)},{lat,lon});
 const byName=(pref,town)=>cached('n2'+pref+town,async()=>{busy=`${town}の施設を調べています…`;draw();const q=s=>s.replace(/["\\\n]/g,'');
  const h=`[out:json][timeout:25];area["name"="${q(pref)}"]["admin_level"="4"]->.p;rel(area.p)["boundary"="administrative"]["admin_level"="7"]["name"="${q(town)}"];map_to_area->.t;`,els=await ask(h+`(${TAGS.slice(0,5).map(t=>t.replace('@','(area.t)')+';').join('')});out tags center 6000;`),v={pref,town,f:facs(els),me:null,raw:els};
  return v.f.length?wide(v,h+TAGS[5].replace('@','(area.t)')+';out tags center 6000;'):v});
@@ -146,7 +149,7 @@ const map=()=>{let g='<circle cx="200" cy="150" r="135" fill="var(--mid)" opacit
  g+=all.slice(0,all.length-sh.length).map(f=>{const[x,y]=xy(f);return`<g transform="translate(${x} ${y}) scale(.55)" opacity=".6">${icon[f.k]||hut}</g>`}).join('');
  if(base())g+='<circle cx="200" cy="158" r="7" fill="#fff"/><circle cx="200" cy="158" r="4" fill="#2a7fa8"/>';
  g+=sh.map(f=>{const[x,y]=xy(f),on=(d.f||last?.id)===f.id;return`<g transform="translate(${x} ${y})">${icon[f.k]||hut}</g>`}).join('')+sh.map((f,i)=>{const[x,y]=xy(f),on=(view==='decide'?d.f:last?.id)===f.id,c=on?'#ffd45c':'#d9412b';return`<g class="pin" data-f="${esc(f.id)}" transform="translate(${x} ${y-34})"><path d="M-6 8L0 16L6 8Z" fill="${c}"/><circle r="11" fill="${c}" stroke="#fff" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="14" font-weight="700" fill="${on?'#13251f':'#fff'}">${'アイウ'[cs.indexOf(f)]}</text></g>`}).join('');
- $('cap').textContent=`${P.me?'白い点が現在地、':base()?`白い点が起点（${base().n}）、`:''}北が上。見つかった施設 ${P.f.length}件${P.part?'（混雑のため一部だけ。後で開き直すと増えることがあります）':''}。© OpenStreetMap contributors`}
+ $('cap').textContent=`${P.me?'白い点が現在地、':base()?`白い点が起点（${base().n}）、`:''}北が上。見つかった施設 ${P.f.length}件${P.kept?`（サーバーが混雑中。${new Date(P.kept).toLocaleDateString('ja-JP')}に取得したもの）`:P.part?'（混雑のため一部だけ。後で開き直すと増えることがあります）':''}。© OpenStreetMap contributors`}
  else{g+=Object.values(icon).map((s,i)=>`<g transform="translate(${70+i%4*88} ${125+Math.floor(i/4)*80}) scale(1.5)">${s}</g>`).join('');$('cap').textContent='場所を選ぶと、近くの公共施設とインフラがここに並びます。'}
  $('map').innerHTML=g;$('place').textContent=P?(P.pref+P.town||'場所の名前は不明')+(P.me?' 付近':''):'いまいる町の施設で考える'};
 const chips=(k,arr,multi)=>`<div class="ch">${arr.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${multi?(d[k]||[]).includes(v):d[k]===v}">${t}</button>`).join('')}</div>`;

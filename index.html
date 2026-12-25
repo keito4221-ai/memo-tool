@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>縮小の選択 いまいる町</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="縮小の選択"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10201c);--ink:light-dark(#13251f,#eef4ee);--soft:light-dark(#52635c,#a9bbb1);--line:light-dark(#cdd8d1,#34493f);--sky:light-dark(#ffd45c,#1c2f4a);--skyink:light-dark(#13251f,#f4f1df);--mid:light-dark(#4f8465,#2c5a4c);--gr:light-dark(#1f5641,#173a2f);--red:light-dark(#c8321f,#ff7d66);--on:light-dark(#fff,#1c0c08);--pick:light-dark(#fff0c2,#3b3a1d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h2{font-size:24px;line-height:1.35}h3{font-size:17px;line-height:1.45}
+button,textarea,input,select{font:inherit;color:inherit}button{min-height:44px;cursor:pointer;border-radius:8px;border:1.5px solid var(--line);background:none;padding:8px 14px}
+button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+textarea,input,select{width:100%;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px;font-size:16px;min-height:44px}textarea{min-height:76px;resize:vertical;display:block}
+.go{background:var(--red);border-color:var(--red);color:var(--on);font-weight:700;padding:10px 24px}
+.s{font-size:14px;color:var(--soft)}a{color:inherit;text-underline-offset:3px}[hidden]{display:none!important}
+#top{display:grid}#town{background:var(--gr);color:#fff}
+#sky{background:var(--sky);color:var(--skyink);padding:22px 20px 18px}#sky h1{font-size:clamp(28px,4.4vw,42px);line-height:1.1}#sky p{margin-top:8px}
+#map{display:block;width:100%;height:auto;max-height:62vh}#cap{padding:0 20px 18px;font-size:14px}.pin{cursor:pointer}
+main{padding:24px 20px 40px;display:grid;gap:22px;align-content:start;max-width:680px;width:100%}main section{display:grid;gap:10px}
+.c{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 12px;text-align:left;width:100%;padding:12px 14px}
+.c em{grid-row:span 2;font-style:normal;font-weight:700;width:34px;height:34px;border-radius:50%;background:var(--red);color:var(--on);display:grid;place-items:center}.c b{font-size:17px;overflow-wrap:anywhere}.c span{font-size:14px;color:var(--soft)}
+[aria-pressed=true]{background:var(--pick);border-color:var(--ink)}
+.ch,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ch button{font-size:15px}
+.q{background:var(--pick);border-radius:10px;padding:16px 18px;display:grid;gap:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px}
+#back{border-top:1px solid var(--line);padding:40px 20px 56px}#back>div{max-width:1168px;margin:auto;display:grid;gap:28px}
+#pat{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}#pat section{display:grid;gap:10px;align-content:start}
+.h{display:grid;grid-template-columns:8.5em minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:14px}.h i{display:block;height:14px;background:var(--mid);border-radius:3px}.h b{text-align:right}
+#log article{border-top:1px solid var(--line);padding:16px 0;display:grid;gap:8px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}details li{margin-block:6px}
+@media(min-width:800px){#log article{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}}
+@media(min-width:940px){#top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}#town{position:sticky;top:0;height:100vh}#sky{padding:36px}main{padding:36px}#cap{padding-inline:36px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="top"><section id="town" aria-label="施設の位置"><div id="sky"><h1>縮小の選択</h1><p id="place">いまいる町の施設で考える</p></div>
+<svg id="map" viewBox="0 0 400 300" role="group" aria-label="施設の位置図。北が上"></svg><p id="cap"></p></section>
+<main id="desk"></main></div>
+<div id="back"><div>
+<div class="row" style="justify-content:space-between"><h2>自分の選び方のくせ</h2><div class="row"><button id="copy">記録をコピー</button><button id="out">記録を書き出す</button><button id="in">記録を読み込む</button><input id="file" type="file" accept=".json,application/json" hidden></div></div>
+<p id="msg" class="s" role="status"></p><div id="pat"></div>
+<div><h2>これまでの判断</h2><p class="s">メモは後からでも書き足せます。</p><div id="log" style="margin-top:12px"></div></div>
+<details><summary>データと位置情報の扱い</summary><ul>
+<li>施設名と位置は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> のデータです。有志が作る地図なので、載っていない施設、廃止済みの施設、市町村のものではない施設が混ざります。論文の根拠にせず、自治体の公表資料で確かめてください。</li>
+<li>費用、利用者数、老朽化の程度は表示しません。このデータには含まれていないためです。</li>
+<li>位置情報は、ボタンを押したときだけ使います。約100m単位に丸めて、施設を調べるためにOpenStreetMapの検索サーバー（Overpass API）へ送ります。</li>
+<li>判断とメモは、この端末のブラウザの中だけに保存します。ブラウザのデータを消すと失われます。別の端末へ移すときは「記録を書き出す」と「記録を読み込む」を使ってください。</li>
+<li>文献は書誌情報だけを確認し、紹介文は一般的な要約です。引用する前に原典を読んでください。</li></ul></details>
+</div></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PREF='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
+const API=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+const TAGS=['nwr@["amenity"~"^(school|community_centre|library|townhall)$"]["name"]','nwr@["man_made"~"^(water_works|wastewater_plant|bridge)$"]["name"]','nwr@["leisure"~"^(sports_centre|sports_hall|swimming_pool)$"]["name"]','way@["highway"]["bridge"]["bridge:name"]','way@["highway"]["bridge"]["name"~"橋$"]','nwr@["building"]["name"~"(都|道|府|県|市|区|町|村)営.*(住宅|団地)"]'];
+const INF=['水道','下水','橋'];
+const kind=t=>{const n=t['bridge:name']||t.name||'';
+ if(t['operator:type']==='private'||/大学|高校|高等学校|高専|専門学校|予備校|自動車学校|学習塾|インターナショナル|朝鮮/.test(n)||/^(yes|private)$/.test(t.disused||''))return null;
+ if(t.highway&&t.bridge)return/^(motorway|trunk|construction|proposed|footway|steps)/.test(t.highway)?null:['橋',n];
+ if(t.man_made==='bridge')return['橋',n];if(t.man_made==='water_works')return['水道',n];if(t.man_made==='wastewater_plant')return['下水',n];
+ if(t.amenity==='school')return['学校',n];if(t.amenity==='library')return['図書館',n];if(t.amenity==='community_centre')return['公民館・集会所',n];if(t.amenity==='townhall')return['庁舎',n];
+ if(t.leisure)return/[市区町村県]民|[市区町村県]立|[市区町村県]営|総合|体育館|B&G|公園|海洋センター/.test(n)?['運動施設',n]:null;
+ if(/営.*(住宅|団地)/.test(n))return['公営住宅',n];return null};
+const M={cut:['廃止する','廃止する','廃止'],merge:['ほかの施設にまとめる','ほかの系統や路線に集約する','集約'],small:['規模を縮めて残す','規模を縮めて残す','規模を縮小'],hand:['地域に引き継ぐ','地区の管理に移す','地域に移管'],keep:['今回は見送る','今回は見送る','見送り']};
+const inf=k=>INF.includes(k),mn=r=>M[r.m][inf(r.k)?1:0];
+const WHY=['利用が少なそう','費用が大きそう','古くて危なそう','近くに代わりがある','反対が小さそう','将来の人口に合う','地区間の公平','なんとなく'],WHO=['利用者','地区の住民','議会','担当課'],CHK=['利用者数','更新にかかる費用','建てた年と点検の結果','代わりの施設の空き','過去の計画での扱い','地域との話し合いの経過'];
+const L={weaver:['Weaver 1986','10.1017/s0143814x00004219','政治家は手柄を得ることより、非難を避けることに強く動かされるという見方。'],bach:['Bachrach & Baratz 1962','10.2307/1952796','決めたことだけでなく、議題に上らなかったことにも権力が働くという見方。'],bard:['Bardach 1976','10.1007/bf00143910','政策をやめることを、独自の難しさを持つ政治過程として捉える議論。'],lev:['Levine 1978','10.2307/975813','組織の縮小を、成長期とは別の管理問題として捉える議論。'],lind:['Lindblom 1959','10.2307/973677','政策は全体の最適化より、小さな修正の積み重ねで動くという見方。'],mat:['Matland 1995','10.1093/oxfordjournals.jpart.a037242','政策の曖昧さと対立の強さによって、実施の進み方が変わるという枠組み。'],hos:['Hospers 2014','10.1080/09654313.2013.793655','都市縮小への対応を、成長志向から市民の関与まで整理した議論。'],sch:['Schneider & Ingram 1993','10.2307/2939044','対象となる集団がどう描かれるかが、政策の負担と便益の配分に影響するという見方。']};
+const Q=[
+['選定',r=>r.why.includes('反対が小さそう'),'反対が小さいことは、必要が小さいことと同じでしょうか。声を上げない利用者は誰ですか。','sch'],
+['選定',r=>r.why.includes('なんとなく'),'「なんとなく」の中身を一語にすると何ですか。それは数字で確かめられますか。','lind'],
+['選定',r=>r.m==='keep','見送ることは「決定」と呼べますか。呼べるなら、その理由は行政のどの記録に残りますか。','bach'],
+['実施',r=>r.m==='hand','引き継ぐのは施設ですか、責任ですか。うまくいかなかったとき、誰の失敗になりますか。','weaver'],
+['実施',r=>r.m==='cut','廃止を決めた後にも仕事は続きます。どの時点で「終わった」と言えますか。','bard'],
+['実施',r=>r.m==='merge','集約先の担当課は、この決定にいつ加わるべきでしょう。どこで止まりそうですか。','mat'],
+['選定',r=>r.m==='small','規模を縮めて残すのは、折り合いですか、先送りですか。何があれば見分けられますか。','lind'],
+['選定',r=>!inf(r.k),'候補には種類の違う施設が並んでいました。これを選んだのは必要からですか、見えやすさからですか。','bach'],
+['選定',r=>inf(r.k),'建物とインフラを、同じ物差しで比べられましたか。使った物差しは何でしたか。','lev'],
+['形成',null,'この判断は、この町の計画に「縮小」と書かれていなくてもできますか。書かれていると何が変わりますか。','hos'],
+['形成',null,'候補に出なかった施設を1つ思い浮かべてください。地図に載らない施設は、議題にも載りにくいでしょうか。','bach'],
+['選定',null,'選ばなかった2つについて、選ばなかった理由を住民に説明できますか。','weaver'],
+['実施',null,'担当者が2年後に異動しても、この判断は続きますか。続けさせているのは何ですか。','mat'],
+['形成',null,'10年前なら、この施設は候補に上がったでしょうか。変わったのは数字ですか、言葉ですか。','lind']];
+const icon={学校:'<rect x="-14" y="-12" width="28" height="12" fill="#f3ead6"/><rect x="-4" y="-19" width="8" height="19" fill="#fff"/><circle cy="-14" r="2" fill="#13251f"/>',橋:'<path d="M-15-1Q0-15 15-1" fill="none" stroke="#ff8a73" stroke-width="3"/><rect x="-17" y="-2" width="34" height="3" fill="#e8e4da"/>',水道:'<path d="M-6 0V-8M6 0V-8" stroke="#a9bbb1" stroke-width="2"/><rect x="-10" y="-17" width="20" height="10" rx="3" fill="#cfe6ee"/>',下水:'<ellipse cy="-4" rx="12" ry="5" fill="#cfe6ee"/><ellipse cy="-4" rx="8" ry="3" fill="#2a7fa8"/>',運動施設:'<path d="M-14 0V-7Q0-20 14-7V0Z" fill="#e6eef0"/>',庁舎:'<rect x="-9" y="-16" width="18" height="16" fill="#dfe6e2"/><path d="M0-16V-25H7V-21H0" fill="#d9412b" stroke="#dfe6e2"/>',公営住宅:'<rect x="-12" y="-17" width="24" height="17" fill="#eadfc8"/><path d="M-9-12H9M-9-6H9" stroke="#8a7a58" stroke-width="2" stroke-dasharray="3 3"/>'},hut='<rect x="-9" y="-9" width="18" height="9" fill="#f3ead6"/><path d="M-12-9L0-17L12-9Z" fill="#d9603f"/>';
+const KEY='shukushou-here-v1';let st={log:[],no:[],cache:{},pref:'',town:''};try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)))}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{$('msg').textContent='この端末に保存できませんでした。「記録をコピー」で控えてください。'}};
+let P=null,cs=[],d={},view='start',busy='',err='',last=null;
+const km=(a,b)=>{const r=Math.PI/180,x=(b.lon-a.lon)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.hypot(x,y)*6371};
+
+const ask=async q=>{let e0;for(const u of API){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+ try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();if(j.remark&&!j.elements?.length)throw Error(j.remark);return j.elements||[]}catch(e){e0=e}finally{clearTimeout(t)}}throw e0};
+const facs=(els)=>{const s=new Map;for(const e of els){if(e.type==='area'||!e.tags)continue;const k=kind(e.tags),lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(!k||lat==null)continue;const key=k[0]+k[1];const t=e.tags;if(!s.has(key))s.set(key,{id:e.type+'/'+e.id,k:k[0],n:k[1].replace(/;/g,'、'),lat,lon,o:/^(primary|secondary)/.test(t.highway||''),old:/KSJ2|\b2006\b/.test((t.source||'')+(t.note||''))})}return[...s.values()]};
+const kinds=f=>new Set(f.map(x=>x.k)).size;
+const cached=async(key,fn)=>{const c=st.cache[key];if(c&&Date.now()-c.at<7*864e5)return c.v;const v=await fn();if(v.f.length){const ks=Object.keys(st.cache).sort((a,b)=>st.cache[a].at-st.cache[b].at);while(ks.length>5)delete st.cache[ks.shift()];st.cache[key]={at:Date.now(),v};save()}return v};
+const near=(lat,lon)=>cached('p'+lat+','+lon,async()=>{let v;for(const r of[1500,5000,12000]){busy=`半径${r/1000}kmの施設を調べています…`;draw();
+ const els=await ask(`[out:json][timeout:25];is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"~"^(4|7)$"];out tags;(${TAGS.map(t=>t.replace('@',`(around:${r},${lat},${lon})`)+';').join('')});out tags center 600;`);
+ const nm=l=>els.find(e=>e.type==='area'&&e.tags?.admin_level===l)?.tags.name||'';
+ v={pref:nm('4'),town:nm('7'),f:facs(els),me:{lat,lon},r:r/1000};if(kinds(v.f)>=3)break}return v});
+const byName=(pref,town)=>cached('n'+pref+town,async()=>{busy=`${town}の施設を調べています…`;draw();const q=s=>s.replace(/["\\\n]/g,'');
+ const els=await ask(`[out:json][timeout:60];area["name"="${q(pref)}"]["admin_level"="4"]->.p;rel(area.p)["boundary"="administrative"]["admin_level"="7"]["name"="${q(town)}"];map_to_area->.t;(${TAGS.map(t=>t.replace('@','(area.t)')+';').join('')});out tags center 1500;`);
+ return{pref,town,f:facs(els),me:null}});
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const deal=()=>{const recent=st.log.slice(-6).map(r=>r.id),ok=P.f.filter(f=>!st.no.includes(f.id));let p=shuffle(ok.filter(f=>!recent.includes(f.id)));if(kinds(p)<2)p=shuffle(ok);
+ // 種類ごとに均等に引く（数の多い種類に偏らせない）
+ const g={};p.forEach(f=>(g[f.k]??=[]).push(f));const ks=shuffle(Object.keys(g)),i=ks.find(inf),b=ks.find(k=>!inf(k));
+ cs=[...new Set([b,i,...ks].filter(Boolean))].slice(0,3).map(k=>g[k].find(f=>!f.o)||g[k][0]);d={};view='decide'};
+const run=async fn=>{err='';busy='準備しています…';draw();try{P=await fn();if(kinds(P.f)<2){err=P.f.length?'種類の違う施設が2つ以上見つかりませんでした。市区町村名で選ぶと範囲が広がります。':'施設が見つかりませんでした。市区町村の正式な名前か確かめてください。';P=null;view='start'}else deal()}catch(e){view='start';err=e.userMsg||'施設データを取得できませんでした。検索サーバーが混んでいることがあります。数分おいて、もう一度試してください。'}busy='';draw()};
+const here=()=>run(()=>new Promise((ok,ng)=>{const x=m=>ng(Object.assign(Error(m),{userMsg:m}));if(!navigator.geolocation||!isSecureContext)return x('この開き方では位置情報を使えません。https:// で始まるアドレスで開くか、市区町村名で選んでください。');busy='位置情報の許可を待っています…';draw();
+ navigator.geolocation.getCurrentPosition(p=>near(+p.coords.latitude.toFixed(3),+p.coords.longitude.toFixed(3)).then(ok,ng),e=>x(e.code===1?'位置情報が許可されませんでした。ブラウザの設定でこのサイトに許可するか、市区町村名で選んでください。':'現在地を取得できませんでした。場所を変えるか、市区町村名で選んでください。'),{timeout:20000,maximumAge:3e5})}));
+
+const map=()=>{let g='<circle cx="200" cy="150" r="135" fill="var(--mid)" opacity=".35"/><circle cx="200" cy="150" r="70" fill="var(--mid)" opacity=".5"/>';
+ if(P){const sh=cs.length&&view!=='start'?cs:[],all=[...shuffle(P.f).filter(f=>!sh.includes(f)).slice(0,45),...sh],me=P.me||{lat:all.reduce((a,f)=>a+f.lat,0)/all.length,lon:all.reduce((a,f)=>a+f.lon,0)/all.length},cos=Math.cos(me.lat*Math.PI/180);
+ const m=Math.max(...all.map(f=>Math.max(Math.abs(f.lon-me.lon)*cos/170,Math.abs(f.lat-me.lat)/105)),1e-6),xy=f=>[200+(f.lon-me.lon)*cos/m,158-(f.lat-me.lat)/m];
+ g+=all.slice(0,all.length-sh.length).map(f=>{const[x,y]=xy(f);return`<g transform="translate(${x} ${y}) scale(.55)" opacity=".6">${icon[f.k]||hut}</g>`}).join('');
+ if(P.me)g+='<circle cx="200" cy="158" r="7" fill="#fff"/><circle cx="200" cy="158" r="4" fill="#2a7fa8"/>';
+ g+=sh.map(f=>{const[x,y]=xy(f),on=(d.f||last?.id)===f.id;return`<g transform="translate(${x} ${y})">${icon[f.k]||hut}</g>`}).join('')+sh.map((f,i)=>{const[x,y]=xy(f),on=(view==='decide'?d.f:last?.id)===f.id,c=on?'#ffd45c':'#d9412b';return`<g class="pin" data-f="${esc(f.id)}" transform="translate(${x} ${y-34})"><path d="M-6 8L0 16L6 8Z" fill="${c}"/><circle r="11" fill="${c}" stroke="#fff" stroke-width="1.5"/><text text-anchor="middle" y="5" font-size="14" font-weight="700" fill="${on?'#13251f':'#fff'}">${'アイウ'[i]}</text></g>`}).join('');
+ $('cap').textContent=`${P.me?'白い点が現在地、':''}北が上。見つかった施設 ${P.f.length}件。© OpenStreetMap contributors`}
+ else{g+=Object.values(icon).map((s,i)=>`<g transform="translate(${70+i%4*88} ${125+Math.floor(i/4)*80}) scale(1.5)">${s}</g>`).join('');$('cap').textContent='場所を選ぶと、近くの公共施設とインフラがここに並びます。'}
+ $('map').innerHTML=g;$('place').textContent=P?(P.pref+P.town||'場所の名前は不明')+(P.me?' 付近':''):'いまいる町の施設で考える'};
+const chips=(k,arr,multi)=>`<div class="ch">${arr.map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${multi?(d[k]||[]).includes(v):d[k]===v}">${t}</button>`).join('')}</div>`;
+const start=()=>`<section><h2>どの町で考えますか</h2><p>近くの公共施設とインフラから、種類の違う3つを出します。そのうち1つを縮小するなら、どれをどうするか決めます。</p></section>${busy?`<p role="status" class="q">${esc(busy)}</p>`:''}${err?`<p role="alert" class="q">${esc(err)}</p>`:''}
+<section><button class="go" id="here" ${busy?'disabled':''}>いまいる場所で始める</button><p class="s">押すとブラウザが位置情報の許可を求めます。</p></section>
+<section><h3>地元など、市区町村名で選ぶ</h3><div class="two"><select id="pref" aria-label="都道府県">${['',...PREF].map(p=>`<option value="${p}" ${p===st.pref?'selected':''}>${p||'都道府県'}</option>`).join('')}</select><input id="tn" aria-label="市区町村名" placeholder="例：美咲町" value="${esc(st.town)}" autocomplete="off"></div><button id="name" ${busy?'disabled':''}>この市区町村で始める</button></section>`;
+const decide=()=>{const f=cs.find(x=>x.id===d.f),ok=f&&d.m&&(d.why||[]).length&&d.who&&d.chk;return`<section><h2>どれに手を付けますか</h2><p class="s">費用や利用者数は分からないまま、まず直感で選びます。</p>${cs.map((c,i)=>`<button class="c" data-k="f" data-v="${esc(c.id)}" aria-pressed="${d.f===c.id}"><em>${'アイウ'[i]}</em><b>${esc(c.n)}</b><span>${c.k}${P.me?`。現在地から約${km(P.me,c).toFixed(1)}km`:''}${c.o?'。県道などの橋で、市区町村の管理ではない可能性あり':''}${c.old?'。元データは2006年頃。いまもあるか要確認':''}</span></button>`).join('')}<div class="row"><button id="deal">別の候補を出す</button>${f?'<button id="bad">選んだ施設は対象外（民間・廃止済みなど）</button>':''}</div></section>`+(f?`<section><h3>どう縮小しますか</h3>${chips('m',Object.keys(M).map(m=>[m,M[m][inf(f.k)?1:0]]))}</section><section><h3>決め手は何ですか（2つまで）</h3>${chips('why',WHY.map(w=>[w,w]),1)}</section><section><h3>最も強く反応するのは誰だと思いますか</h3>${chips('who',WHO.map(w=>[w,w]))}</section><section><h3>本当に決めるなら、最初に何を確かめますか</h3>${chips('chk',CHK.map(w=>[w,w]))}</section>`:'')+`<div class="row"><button class="go" id="do" ${ok?'':'disabled'}>この判断で決める</button><button id="home">場所を選び直す</button></div>`};
+const result=r=>{const q=Q[r.q],l=L[q[3]],w=`${r.town||r.pref} 公共施設等総合管理計画`;return`<section><p class="s">${esc(r.pref+r.town)}</p><h2>${esc(r.n)}を「${mn(r)}」</h2><p>確かめると決めたのは「${esc(r.chk)}」でした。答えは自治体の計画書にあるかもしれません。</p><div class="row"><a href="https://www.google.com/search?q=${encodeURIComponent(w)}" target="_blank" rel="noopener">「${esc(w)}」を検索</a><a href="https://www.openstreetmap.org/${esc(r.id)}" target="_blank" rel="noopener">この施設を地図で見る</a></div></section>
+<section class="q"><p class="s">${q[0]}の問い</p><h3 style="font-size:19px">${q[2]}</h3><p class="s"><a href="https://doi.org/${l[1]}" target="_blank" rel="noopener">${esc(l[0])}</a>：${l[2]}</p></section>
+<section><label for="note"><b>ひとことメモ</b>（書かなくても進めます）</label><textarea id="note" data-at="${r.at}" maxlength="1500" placeholder="現地で見えたこと、確かめて分かったこと">${esc(r.note)}</textarea></section><div class="row"><button class="go" id="next">この町でもう1件</button><button id="home">場所を変える</button><button id="undo">この判断を取り消す</button></div><p class="s">1日1件で十分です。</p>`};
+const draw=()=>{map();$('desk').innerHTML=view==='decide'?decide():view==='result'?result(last):start();back()};
+const cnt=a=>a.reduce((o,x)=>(o[x]=(o[x]||0)+1,o),{});
+const back=()=>{const a=st.log,n=a.length;if(!n)$('pat').innerHTML='<p>判断を重ねると、どの種類を選びやすいか、何を決め手にしているかがここに表れます。</p>';
+ else{const sh=cnt(a.flatMap(r=>r.cs)),ch=cnt(a.map(r=>r.k)),w=cnt(a.flatMap(r=>r.why)),c=cnt(a.map(r=>r.chk)),so=o=>Object.keys(o).sort((x,y)=>o[y]-o[x]),H=(t,p,v)=>`<div class="h"><span>${esc(t)}</span><span><i style="width:${Math.min(1,p)*100}%"></i></span><b>${v}</b></div>`;
+ $('pat').innerHTML=`<section><h3>候補に出たとき、選んだ割合</h3>${Object.keys(sh).sort((x,y)=>(ch[y]||0)/sh[y]-(ch[x]||0)/sh[x]).map(k=>H(k,(ch[k]||0)/sh[k],`${ch[k]||0} / ${sh[k]}`)).join('')}</section><section><h3>使った決め手</h3>${so(w).map(k=>H(k,w[k]/n,w[k]+'回')).join('')}</section><section><h3>最初に確かめたいこと</h3>${so(c).map(k=>H(k,c[k]/n,c[k]+'回')).join('')}</section>`}
+ if(!$('log').contains(document.activeElement))$('log').innerHTML=a.slice().reverse().slice(0,60).map(r=>`<article><div><h3>${esc(r.n)}：${mn(r)}</h3><p class="s">${new Date(r.at).toLocaleDateString('ja-JP')} ${esc(r.pref+r.town)}。決め手：${r.why.map(esc).join('、')}。確かめたいこと：${esc(r.chk)}</p><p class="s" style="margin-top:6px">${Q[r.q][0]}の問い：${Q[r.q][2]}</p></div><textarea id="n${r.at}" data-at="${r.at}" maxlength="1500" aria-label="${esc(r.n)}のメモ" placeholder="メモを書き足す">${esc(r.note)}</textarea></article>`).join('')||'<p>まだ判断がありません。</p>'};
+const go=v=>{view=v;draw();if(innerWidth<940)$('desk').scrollIntoView();else scrollTo(0,0)};
+const set=(k,v)=>{if(k==='why'){const a=d.why||[];d.why=a.includes(v)?a.filter(x=>x!==v):[...a,v].slice(-2)}else{if(k==='f'&&d.f!==v)delete d.m;d[k]=v}draw();[...document.querySelectorAll(`#desk [data-k="${k}"]`)].find(b=>b.dataset.v===v)?.focus({preventScroll:true})};
+const valid=r=>r&&Number.isFinite(r.at)&&M[r.m]&&Q[r.q]&&/^(node|way|relation)\/\d+$/.test(r.id)&&Array.isArray(r.why)&&Array.isArray(r.cs)&&['n','k','pref','town','chk','who'].every(x=>typeof r[x]==='string');
+document.addEventListener('click',e=>{const b=e.target.closest('button,.pin');if(!b)return;if(b.classList.contains('pin'))return view==='decide'&&set('f',b.dataset.f);if(b.dataset.k)return set(b.dataset.k,b.dataset.v);
+ const A={here,name(){const p=$('pref').value,t=$('tn').value.trim();if(!p||!t){err='都道府県を選び、市区町村名を入れてください。';st.pref=p;st.town=t;return draw()}st.pref=p;st.town=t;save();run(()=>byName(p,t))},
+ deal(){deal();draw()},bad(){st.no.push(d.f);save();if(kinds(P.f.filter(f=>!st.no.includes(f.id)))<2){err='候補が足りなくなりました。場所を変えてください。';P=null;view='start'}else deal();draw()},
+ do(){const f=cs.find(x=>x.id===d.f),r={at:Date.now(),id:f.id,n:f.n,k:f.k,m:d.m,why:d.why,who:d.who,chk:d.chk,cs:cs.map(c=>c.k),pref:P.pref,town:P.town,note:''},s=Q.map((q,i)=>i).filter(i=>Q[i][1]?.(r)),g=Q.map((q,i)=>i).filter(i=>!Q[i][1]),p=Math.random()<.65&&s.length?s:g;r.q=p[Math.floor(Math.random()*p.length)];st.log.push(r);last=r;save();go('result')},
+ next(){deal();go('decide')},home(){P=null;cs=[];err='';go('start')},undo(){st.log=st.log.filter(r=>r.at!==last.at);save();d={f:last.id,m:last.m,why:last.why,who:last.who,chk:last.chk};go('decide')},
+ copy(){navigator.clipboard.writeText('実在の施設で考えた縮小判断の記録（直感による練習。事実の根拠ではない）\n'+st.log.map(r=>`- ${new Date(r.at).toLocaleDateString('ja-JP')} ${r.pref}${r.town} ${r.n}（${r.k}）：${mn(r)}／決め手：${r.why.join('、')}／反応の予想：${r.who}／確かめたいこと：${r.chk}／問い（${Q[r.q][0]}）：${Q[r.q][2]}／メモ：${r.note||'なし'}`).join('\n')).then(()=>$('msg').textContent='記録をコピーしました。',()=>$('msg').textContent='コピーできませんでした。')},
+ out(){const u=URL.createObjectURL(new Blob([JSON.stringify({log:st.log},null,1)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='shukushou-kiroku.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)},in(){$('file').click()}};A[b.id]?.()});
+document.addEventListener('input',e=>{const r=e.target.dataset.at&&st.log.find(r=>r.at===+e.target.dataset.at);if(r){r.note=e.target.value;save()}});
+$('file').addEventListener('change',async e=>{try{const j=JSON.parse(await e.target.files[0].text()),n=j.log.filter(r=>valid(r)&&!st.log.some(x=>x.at===r.at));st.log=[...st.log,...n].sort((a,b)=>a.at-b.at);save();draw();$('msg').textContent=n.length+'件を読み込みました。'}catch{$('msg').textContent='読み込めませんでした。書き出したファイルか確かめてください。'}e.target.value=''});
+st.log=st.log.filter(valid);draw();
+}
+</script></body></html>
